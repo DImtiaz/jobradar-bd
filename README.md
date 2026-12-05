@@ -24,6 +24,17 @@ npm install && npm run build
 
 Demo logins (password `password`): `admin@jobradar.test` (admin), `user@jobradar.test`.
 
+## Queue
+
+Saving or deleting a job pushes an `IndexJobPost` / `RemoveJobPostFromIndex` job onto Redis; the `queue` container works them off.
+
+```bash
+docker compose exec redis redis-cli LLEN queues:default   # pending jobs
+docker compose logs -f queue                               # worker output
+docker compose exec app php artisan queue:failed           # failed jobs
+docker compose restart queue                               # after changing job code
+```
+
 ## Tests
 
 ```bash
