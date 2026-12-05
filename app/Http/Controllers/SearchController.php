@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\JobPost;
+use App\Services\SearchInsights;
 use App\Services\SearchService;
 use App\Services\TrendingSearches;
 use Illuminate\Http\JsonResponse;
@@ -12,12 +13,16 @@ use Illuminate\View\View;
 
 class SearchController extends Controller
 {
-    public function __construct(private SearchService $search, private TrendingSearches $trending) {}
+    public function __construct(
+        private SearchService $search,
+        private TrendingSearches $trending,
+        private SearchInsights $insights,
+    ) {}
 
     public function index(Request $request): View
     {
         [$q, $filters, $page] = $this->input($request);
-        $result = $this->runSearch($q, $filters, $page);
+        $result = $this->runSearch($request, $q, $filters, $page, 'web');
 
         $paginator = new LengthAwarePaginator(
             $result['hits'],
@@ -42,7 +47,7 @@ class SearchController extends Controller
     public function api(Request $request): JsonResponse
     {
         [$q, $filters, $page] = $this->input($request);
-        $result = $this->runSearch($q, $filters, $page);
+        $result = $this->runSearch($request, $q, $filters, $page, 'api');
 
         return response()->json([
             'query' => $q,
@@ -53,9 +58,11 @@ class SearchController extends Controller
         ]);
     }
 
-    private function runSearch(string $q, array $filters, int $page): array
+    private function runSearch(Request $request, string $q, array $filters, int $page, string $channel): array
     {
         $result = $this->search->search($q, $filters, $page);
+
+        $this->insights->log($q, $filters, $page, $result, $request->user()?->id, $request->ip(), $channel);
 
         // Count a term once per search, not once per results page, and skip dead ends.
         if ($page === 1 && $result['total'] > 0) {

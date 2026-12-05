@@ -1,6 +1,8 @@
 <?php
 
 use App\Models\JobPost;
+use App\Models\Mongo\RawImport;
+use App\Models\Mongo\SearchLog;
 use App\Services\JobIndexer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Collection;
@@ -23,6 +25,18 @@ pest()->extend(TestCase::class)
     // Index jobs are faked by default so ordinary tests don't need Elasticsearch.
     ->beforeEach(fn () => Queue::fake())
     ->in('Feature');
+
+/** Empty the MongoDB collections used by the app (test database only). Skips if MongoDB is down. */
+function freshMongo(): void
+{
+    try {
+        foreach ([RawImport::class, SearchLog::class] as $model) {
+            $model::query()->delete();
+        }
+    } catch (Throwable $e) {
+        test()->markTestSkipped('MongoDB not reachable: '.$e->getMessage());
+    }
+}
 
 /**
  * Recreate the test index and index the given (or all active) job posts. Skips the

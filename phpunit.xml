@@ -25,6 +25,7 @@
         <env name="CACHE_STORE" value="array"/>
         <env name="ELASTICSEARCH_INDEX" value="job_posts_test"/>
         <env name="REDIS_DB" value="14"/>
+        <env name="MONGODB_DATABASE" value="jobradar_test"/>
         <env name="REDIS_CACHE_DB" value="15"/>
         <env name="DB_CONNECTION" value="sqlite"/>
         <env name="DB_DATABASE" value=":memory:"/>

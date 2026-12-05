@@ -3,6 +3,7 @@
 use App\Jobs\IndexJobPost;
 use App\Models\Company;
 use App\Models\JobPost;
+use App\Models\Mongo\SearchLog;
 use App\Models\Skill;
 use App\Services\JobIndexer;
 use App\Services\SearchCache;
@@ -174,4 +175,17 @@ test('searches feed the trending box: page 1 with results only', function () {
     expect($trending->top())->toBe(['laravel' => 2, 'python' => 1]);
 
     $this->get('/search')->assertSee('Trending searches')->assertSeeInOrder(['laravel', 'python']);
+});
+
+test('every search writes a search_logs document', function () {
+    freshMongo();
+
+    $this->get('/search?q=laravel&skills[]=PHP');
+    $this->getJson('/api/search?q=nothingmatchesthis');
+
+    $logs = SearchLog::orderBy('created_at')->get();
+    expect($logs)->toHaveCount(2)
+        ->and($logs[0]->only(['query', 'channel', 'results_count']))->toBe(['query' => 'laravel', 'channel' => 'web', 'results_count' => 2])
+        ->and($logs[0]->filters)->toBe(['skills' => ['PHP']])
+        ->and($logs[1]->only(['channel', 'results_count']))->toBe(['channel' => 'api', 'results_count' => 0]);
 });

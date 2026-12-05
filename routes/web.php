@@ -1,7 +1,9 @@
 <?php
 
 use App\Http\Controllers\Admin\CompanyAdminController;
+use App\Http\Controllers\Admin\ImportController;
 use App\Http\Controllers\Admin\JobAdminController;
+use App\Http\Controllers\Admin\SearchInsightsController;
 use App\Http\Controllers\JobController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SearchController;
@@ -28,6 +30,12 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::resource('jobs', JobAdminController::class)->except('show')
         ->scoped(['job' => 'id'])->parameters(['jobs' => 'job']);
     Route::resource('companies', CompanyAdminController::class)->except('show');
+    Route::get('imports', [ImportController::class, 'index'])->name('imports.index');
+    Route::get('imports/create', [ImportController::class, 'create'])->name('imports.create');
+    Route::post('imports', [ImportController::class, 'store'])->name('imports.store');
+    Route::get('imports/{import}', [ImportController::class, 'show'])->name('imports.show');
+    Route::post('imports/{import}/retry', [ImportController::class, 'retry'])->name('imports.retry');
+    Route::get('insights', SearchInsightsController::class)->name('insights');
 });
 
 require __DIR__.'/auth.php';

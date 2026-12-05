@@ -40,6 +40,16 @@ Demo logins (password `password`): `admin@jobradar.test` (admin), `user@jobradar
 - `/api/search` is limited to 60 requests a minute per IP (`429` after that, with `Retry-After`).
 - Trending searches: Redis sorted set `trending:searches`, +1 per search on page 1 that found something; top 10 shown on the search page.
 
+## MongoDB: search logs & imports
+
+- **Search logs** (`search_logs`): one document per search, from the page or the API: query, filters, page, result count, cache hit, response time, user id, channel and an HMAC-hashed IP. A MongoDB outage is reported but never breaks search.
+- **Imports** (Admin → Imports): paste job text (several posts separated by a `---` line) or upload a JSON/CSV file (up to 500 items). Each item is saved to `raw_imports` as `pending`, then the queued `ProcessImport` job runs `JobParser`, creates the job post and stores the parsed fields, the job id and the status (`parsed` / `failed` + error). Failed items can be retried, optionally with a default company. Items already imported or still in the queue are skipped as duplicates. Skills not in the skills table are listed but not attached.
+- **Search insights** (Admin → Insights): top 20 queries, zero-result queries and cache hit rate over the last 24 hours, 7 days or 30 days, computed with MongoDB aggregation pipelines.
+
+```bash
+docker compose exec mongodb mongosh jobradar --eval 'db.search_logs.find().sort({created_at:-1}).limit(5)'
+```
+
 ## Queue
 
 Saving or deleting a job pushes an `IndexJobPost` / `RemoveJobPostFromIndex` job onto Redis; the `queue` container works them off.

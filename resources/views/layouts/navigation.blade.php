@@ -17,6 +17,8 @@
                         @if (Auth::user()->isAdmin())
                             <x-nav-link :href="route('admin.jobs.index')" :active="request()->routeIs('admin.jobs.*')">Manage jobs</x-nav-link>
                             <x-nav-link :href="route('admin.companies.index')" :active="request()->routeIs('admin.companies.*')">Companies</x-nav-link>
+                    <x-nav-link :href="route('admin.imports.index')" :active="request()->routeIs('admin.imports.*')">Imports</x-nav-link>
+                    <x-nav-link :href="route('admin.insights')" :active="request()->routeIs('admin.insights')">Insights</x-nav-link>
                         @endif
                     @endauth
                 </div>
@@ -69,6 +71,8 @@
                 @if (Auth::user()->isAdmin())
                     <x-responsive-nav-link :href="route('admin.jobs.index')" :active="request()->routeIs('admin.jobs.*')">Manage jobs</x-responsive-nav-link>
                     <x-responsive-nav-link :href="route('admin.companies.index')" :active="request()->routeIs('admin.companies.*')">Companies</x-responsive-nav-link>
+                    <x-responsive-nav-link :href="route('admin.imports.index')" :active="request()->routeIs('admin.imports.*')">Imports</x-responsive-nav-link>
+                    <x-responsive-nav-link :href="route('admin.insights')" :active="request()->routeIs('admin.insights')">Insights</x-responsive-nav-link>
                 @endif
             @endauth
         </div>
