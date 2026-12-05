@@ -24,7 +24,8 @@ class CheckSavedSearches implements ShouldBeUnique, ShouldQueue
     /** Jobs are indexed through the queue; leave them this long to reach Elasticsearch. */
     public const INDEX_GRACE_SECONDS = 120;
 
-    public int $timeout = 900;
+    /** Must stay below the Redis queue retry_after (600 s), or a slow run could be handed to a second worker. */
+    public int $timeout = 540;
 
     public int $uniqueFor = 3600;
 
