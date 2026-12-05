@@ -4,10 +4,12 @@ use App\Http\Controllers\Admin\CompanyAdminController;
 use App\Http\Controllers\Admin\JobAdminController;
 use App\Http\Controllers\JobController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\SearchController;
 use Illuminate\Support\Facades\Route;
 
 Route::redirect('/', '/jobs');
 
+Route::get('/search', [SearchController::class, 'index'])->name('search');
 Route::get('/jobs', [JobController::class, 'index'])->name('jobs.index');
 Route::get('/jobs/{job}', [JobController::class, 'show'])->name('jobs.show');
 

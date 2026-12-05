@@ -12,6 +12,8 @@ docker compose up -d --build
 docker compose exec app composer install
 docker compose exec app php artisan key:generate
 docker compose exec app php artisan migrate:fresh --seed
+docker compose exec app php artisan search:create-index
+docker compose exec app php artisan jobs:reindex
 npm install && npm run build
 ```
 
@@ -23,6 +25,13 @@ npm install && npm run build
 | Elasticsearch | http://localhost:9200 |
 
 Demo logins (password `password`): `admin@jobradar.test` (admin), `user@jobradar.test`.
+
+## Search
+
+- Page: http://localhost:8080/search: full-text search (typo tolerant), filters with live counts, sorting, highlighted matches.
+- API: `GET /api/search?q=laravel&skills[]=Redis&work_mode=remote&job_type=full_time&location=Dhaka&salary_min=80000&salary_max=200000&sort=relevance|newest|salary&page=1`
+- Selected skills combine with AND; each other filter's counts ignore its own selection so you can see what switching would give.
+- `php artisan search:create-index [--fresh]` creates the `job_posts` index; `php artisan jobs:reindex [--fresh]` bulk-indexes all active jobs (chunks of 500). Saving a job re-indexes it through the queue within about a second.
 
 ## Queue
 

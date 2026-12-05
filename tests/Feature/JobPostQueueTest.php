@@ -5,6 +5,8 @@ use App\Jobs\RemoveJobPostFromIndex;
 use App\Models\JobPost;
 use App\Models\Skill;
 use App\Models\User;
+use App\Services\JobIndexer;
+use Elastic\Elasticsearch\Client;
 use Illuminate\Support\Facades\Queue;
 
 test('creating or updating a job queues IndexJobPost', function () {
@@ -41,7 +43,7 @@ test('admin save dispatches indexing once, after skills are synced', function ()
     ])->assertRedirect();
 
     Queue::assertPushed(IndexJobPost::class, function (IndexJobPost $q) {
-        return IndexJobPost::toDocument(JobPost::with('company', 'skills')->find($q->jobPostId))['skills'] === ['Laravel'];
+        return JobIndexer::toDocument(JobPost::with('company', 'skills')->find($q->jobPostId))['skills'] === ['Laravel'];
     });
 });
 
@@ -49,20 +51,28 @@ test('index document has the search mapping fields', function () {
     $job = JobPost::factory()->create(['salary_min' => 50000]);
     $job->skills()->attach(Skill::factory()->create(['name' => 'Redis']));
 
-    $doc = IndexJobPost::toDocument($job->fresh(['company', 'skills']));
+    $doc = JobIndexer::toDocument($job->fresh(['company', 'skills']));
 
     expect(array_keys($doc))->toBe([
-        'id', 'title', 'description', 'company', 'location', 'work_mode', 'job_type', 'skills',
+        'id', 'slug', 'title', 'description', 'company', 'location', 'work_mode', 'job_type', 'skills',
         'salary_min', 'salary_max', 'experience_min', 'source', 'is_active', 'posted_at',
     ])->and($doc['skills'])->toBe(['Redis'])->and($doc['salary_min'])->toBe(50000);
 });
 
-test('queued jobs run cleanly, including for an already-deleted job', function () {
+test('queued jobs write to and delete from the index', function () {
+    $indexer = freshSearchIndex(collect());
+    $client = app(Client::class);
     $job = JobPost::factory()->create();
+    $inIndex = fn () => $client->exists(['index' => $indexer->index(), 'id' => (string) $job->id])->asBool();
 
-    (new IndexJobPost($job->id))->handle();
-    (new IndexJobPost(999999))->handle();
-    (new RemoveJobPostFromIndex($job->id))->handle();
+    (new IndexJobPost($job->id))->handle($indexer);
+    expect($inIndex())->toBeTrue();
 
-    expect(true)->toBeTrue();
+    $job->update(['is_active' => false]);
+    (new IndexJobPost($job->id))->handle($indexer);
+    expect($inIndex())->toBeFalse();
+
+    (new IndexJobPost(999999))->handle($indexer);          // already deleted: no-op
+    (new RemoveJobPostFromIndex($job->id))->handle($indexer); // not in index: no error
+    expect($inIndex())->toBeFalse();
 });

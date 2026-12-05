@@ -2,9 +2,9 @@
 
 namespace App\Jobs;
 
+use App\Services\JobIndexer;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
-use Illuminate\Support\Facades\Log;
 
 class RemoveJobPostFromIndex implements ShouldQueue
 {
@@ -17,9 +17,8 @@ class RemoveJobPostFromIndex implements ShouldQueue
     /** Takes the id, not the model: the row is already gone when this runs. */
     public function __construct(public int $jobPostId) {}
 
-    public function handle(): void
+    public function handle(JobIndexer $indexer): void
     {
-        // Phase 3 replaces this with the Elasticsearch delete call.
-        Log::info('RemoveJobPostFromIndex: removed job post', ['id' => $this->jobPostId]);
+        $indexer->delete($this->jobPostId);
     }
 }

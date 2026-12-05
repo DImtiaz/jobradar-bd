@@ -1,6 +1,10 @@
 <?php
 
+use App\Models\JobPost;
+use App\Services\JobIndexer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
 
 /*
@@ -16,7 +20,29 @@ use Tests\TestCase;
 
 pest()->extend(TestCase::class)
     ->use(RefreshDatabase::class)
+    // Index jobs are faked by default so ordinary tests don't need Elasticsearch.
+    ->beforeEach(fn () => Queue::fake())
     ->in('Feature');
+
+/**
+ * Recreate the test index and index the given (or all active) job posts. Skips the
+ * test when Elasticsearch is not reachable.
+ */
+function freshSearchIndex(?Collection $jobs = null): JobIndexer
+{
+    $indexer = app(JobIndexer::class);
+
+    try {
+        $indexer->create(fresh: true);
+    } catch (Throwable $e) {
+        test()->markTestSkipped('Elasticsearch not reachable: '.$e->getMessage());
+    }
+
+    $jobs ??= JobPost::active()->get();
+    $indexer->bulk((new Illuminate\Database\Eloquent\Collection($jobs->all()))->load(['company', 'skills']), refresh: true);
+
+    return $indexer;
+}
 
 /*
 |--------------------------------------------------------------------------
