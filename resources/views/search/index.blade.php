@@ -124,6 +124,12 @@
                     <p class="text-sm text-gray-600"><a href="{{ route('login') }}" class="text-indigo-600 hover:underline">Log in</a> to save this search and get email alerts for new matches.</p>
                 @endauth
 
+                @if ($result['degraded'] ?? false)
+                    <div role="status" class="rounded-md bg-amber-50 px-4 py-3 text-sm text-amber-800">
+                        Search is running in basic mode right now: results match exact words only, without typo tolerance or relevance ranking.
+                    </div>
+                @endif
+
                 <p class="text-sm text-gray-600">
                     <span class="font-semibold text-gray-900">{{ number_format($result['total']) }}</span>
                     {{ Str::plural('job', $result['total']) }}{{ $q !== '' ? ' for “'.$q.'”' : '' }}

@@ -23,6 +23,9 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->app->singleton(Client::class, fn () => ClientBuilder::create()
             ->setHosts([config('elasticsearch.host')])
+            // Fail fast when Elasticsearch is down so search can fall back to MySQL.
+            ->setRetries(0)
+            ->setHttpClientOptions(['connect_timeout' => 2, 'timeout' => 10])
             ->build());
 
         $this->app->singleton(JobIndexer::class, fn ($app) => new JobIndexer(

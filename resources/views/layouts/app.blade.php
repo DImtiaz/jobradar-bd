@@ -6,6 +6,9 @@
         <meta name="csrf-token" content="{{ csrf_token() }}">
 
         <title>{{ isset($title) ? $title.' · ' : '' }}{{ config('app.name', 'JobRadar BD') }}</title>
+        <meta name="description" content="{{ isset($description) ? Str::limit(trim(strip_tags($description)), 160) : 'Search tech jobs in Bangladesh by skill, salary and work mode, and get email alerts for new matches.' }}">
+        <link rel="canonical" href="{{ $canonical ?? url()->current() }}">
+        @if (request()->routeIs('admin.*', 'profile.*', 'saved-searches.*', 'dashboard'))<meta name="robots" content="noindex">@endif
 
         <!-- Fonts -->
         <link rel="preconnect" href="https://fonts.bunny.net">

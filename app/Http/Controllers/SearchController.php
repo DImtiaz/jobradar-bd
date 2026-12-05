@@ -52,7 +52,7 @@ class SearchController extends Controller
         return response()->json([
             'query' => $q,
             'filters' => $filters,
-            'meta' => collect($result)->only(['total', 'page', 'per_page', 'last_page', 'sort', 'took_ms', 'cache_hit', 'time_ms']),
+            'meta' => collect($result)->only(['total', 'page', 'per_page', 'last_page', 'sort', 'took_ms', 'cache_hit', 'time_ms', 'degraded']),
             'data' => array_map(fn (array $hit) => $hit + ['url' => route('jobs.show', $hit['slug'])], $result['hits']),
             'facets' => $result['facets'],
         ]);

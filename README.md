@@ -1,8 +1,10 @@
 # JobRadar BD
 
+[![CI](https://github.com/DImtiaz/jobradar-bd/actions/workflows/ci.yml/badge.svg)](https://github.com/DImtiaz/jobradar-bd/actions/workflows/ci.yml)
+
 A searchable job board and job-market analytics app for Bangladesh tech jobs, built with Laravel, MySQL, Redis, Elasticsearch, Kibana and MongoDB, all running in Docker.
 
-> Work in progress. See [jobradar-bd.md](jobradar-bd.md) for the full spec and build phases.
+See [jobradar-bd.md](jobradar-bd.md) for the full spec and build phases.
 
 ## Run locally
 
@@ -100,6 +102,15 @@ docker compose restart queue                               # after changing job 
 docker compose exec app php artisan test
 docker compose exec app ./vendor/bin/pint
 ```
+
+Locally, tests use in-memory SQLite and separate test indexes, Redis databases and a MongoDB database, so they never touch your dev data. Tests that need Elasticsearch or MongoDB are skipped when those are not running.
+
+GitHub Actions ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs Pint and the full test suite on every push, against MySQL, Redis, Elasticsearch and MongoDB service containers.
+
+## Resilience & SEO
+
+- **Elasticsearch down:** search (web and API) falls back to a MySQL `LIKE` search. Every word must appear in the title, description, company or a skill. Filters, sorting and facet counts still work, and the page shows a "basic mode" notice (`meta.degraded: true` in the API). Fallback results are never cached, and the client fails fast (no retries, 2 s connect timeout). Saved-search alerts skip the run and retry next hour.
+- **SEO:** clean job URLs (`/jobs/{slug}`), page titles and meta descriptions, and a canonical link on every page. Login, admin, profile and saved-search pages are `noindex`, and `robots.txt` disallows `/admin`, `/saved-searches` and `/api/`.
 
 ## Notes
 

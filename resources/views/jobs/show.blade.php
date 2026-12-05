@@ -1,5 +1,6 @@
 <x-app-layout>
     <x-slot name="title">{{ $job->title }} at {{ $job->company->name }}</x-slot>
+    <x-slot name="description">{{ $job->title }} at {{ $job->company->name }}, {{ $job->location }}. {{ $job->description }}</x-slot>
     <x-slot name="header">
         <a href="{{ route('jobs.index') }}" class="text-sm text-indigo-600 hover:underline">&larr; All jobs</a>
         <h1 class="mt-2 font-semibold text-2xl text-gray-900">{{ $job->title }}</h1>

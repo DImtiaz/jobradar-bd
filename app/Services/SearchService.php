@@ -3,7 +3,11 @@
 namespace App\Services;
 
 use App\Models\JobPost;
+use App\Models\Skill;
 use Elastic\Elasticsearch\Client;
+use Elastic\Elasticsearch\Exception\ElasticsearchException;
+use Elastic\Transport\Exception\TransportException;
+use Illuminate\Database\Eloquent\Builder;
 
 class SearchService
 {
@@ -24,7 +28,7 @@ class SearchService
      *               salary_min?: ?int, salary_max?: ?int, sort?: ?string}  $filters
      * @return array{total: int, page: int, per_page: int, last_page: int, sort: string, took_ms: int,
      *               hits: list<array>, facets: array<string, array<string, int>>,
-     *               cache_hit: bool, time_ms: float}
+     *               cache_hit: bool, time_ms: float, degraded: bool}
      */
     public function search(string $q, array $filters = [], int $page = 1): array
     {
@@ -33,13 +37,83 @@ class SearchService
         $filters = self::normalizeFilters($filters);
         $page = max(1, min($page, intdiv(self::MAX_WINDOW, $this->perPage)));
 
-        [$result, $hit] = $this->cache
-            ? $this->cache->remember($this->cache->key($q, $filters, $page), fn () => $this->query($q, $filters, $page))
-            : [$this->query($q, $filters, $page), false];
+        try {
+            [$result, $hit] = $this->cache
+                ? $this->cache->remember($this->cache->key($q, $filters, $page), fn () => $this->query($q, $filters, $page))
+                : [$this->query($q, $filters, $page), false];
+            $degraded = false;
+        } catch (ElasticsearchException|TransportException $e) {
+            // Elasticsearch is down or broken: keep the site usable with a simple MySQL search.
+            // The fallback result is never cached, so normal results return once ES is back.
+            report($e);
+            [$result, $hit, $degraded] = [$this->databaseQuery($q, $filters, $page), false, true];
+        }
 
         return $result + [
             'cache_hit' => $hit,
             'time_ms' => round((hrtime(true) - $started) / 1e6, 1),
+            'degraded' => $degraded,
+        ];
+    }
+
+    /**
+     * Fallback search with MySQL LIKE: every word must appear in the title, description,
+     * company name or a skill. No fuzziness or relevance; facet counts ignore other selections' exclusions.
+     */
+    private function databaseQuery(string $q, array $filters, int $page): array
+    {
+        $sort = $filters['sort'] ?? 'newest';
+        $base = JobPost::query()->active()
+            ->when(isset($filters['salary_min']), fn (Builder $b) => $b->where('salary_max', '>=', $filters['salary_min']))
+            ->when(isset($filters['salary_max']), fn (Builder $b) => $b->where('salary_min', '<=', $filters['salary_max']));
+
+        foreach (preg_split('/\s+/', $q, -1, PREG_SPLIT_NO_EMPTY) as $word) {
+            $like = '%'.addcslashes($word, '%_\\').'%';
+            $base->where(fn (Builder $w) => $w->where('title', 'like', $like)
+                ->orWhere('description', 'like', $like)
+                ->orWhereHas('company', fn (Builder $c) => $c->where('name', 'like', $like))
+                ->orWhereHas('skills', fn (Builder $k) => $k->where('name', 'like', $like)));
+        }
+
+        $filtered = (clone $base)
+            ->when(isset($filters['work_mode']), fn (Builder $b) => $b->where('work_mode', $filters['work_mode']))
+            ->when(isset($filters['job_type']), fn (Builder $b) => $b->where('job_type', $filters['job_type']))
+            ->when(isset($filters['location']), fn (Builder $b) => $b->where('location', $filters['location']));
+        foreach ($filters['skills'] ?? [] as $skill) {
+            $filtered->whereHas('skills', fn (Builder $k) => $k->where('name', $skill));
+        }
+
+        $total = (clone $filtered)->count();
+        $jobs = (clone $filtered)->with(['company', 'skills'])
+            ->when($sort === 'salary', fn (Builder $b) => $b->orderByRaw('salary_max IS NULL')->orderByDesc('salary_max'))
+            ->orderByDesc('posted_at')->orderByDesc('id')
+            ->forPage($page, $this->perPage)->get();
+
+        $ids = (clone $filtered)->pluck('id');
+        $count = fn (string $column) => JobPost::whereKey($ids)->whereNotNull($column)
+            ->selectRaw("{$column} as v, count(*) as c")->groupBy($column)->orderByDesc('c')->limit(15)->pluck('c', 'v')->all();
+
+        return [
+            'total' => $total,
+            'page' => $page,
+            'per_page' => $this->perPage,
+            'last_page' => max(1, (int) ceil($total / $this->perPage)),
+            'sort' => $sort,
+            'took_ms' => 0,
+            'hits' => $jobs->map(fn (JobPost $job) => JobIndexer::toDocument($job) + [
+                'score' => null,
+                'highlight' => ['title' => null, 'description' => []],
+            ])->all(),
+            'facets' => [
+                'skills' => Skill::query()
+                    ->join('job_post_skill', 'skills.id', '=', 'job_post_skill.skill_id')
+                    ->whereIn('job_post_skill.job_post_id', $ids)
+                    ->selectRaw('skills.name, count(*) as c')->groupBy('skills.name')->orderByDesc('c')->limit(30)
+                    ->pluck('c', 'name')->all(),
+                'work_mode' => $count('work_mode'),
+                'job_type' => $count('job_type'),
+                'location' => $count('location'),
+            ],
         ];
     }
 
