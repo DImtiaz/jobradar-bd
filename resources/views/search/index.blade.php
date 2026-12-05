@@ -25,6 +25,21 @@
 
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 grid gap-6 lg:grid-cols-4">
             <aside class="space-y-6 text-sm lg:col-span-1">
+                @if ($trending !== [])
+                    <div class="bg-white rounded-lg shadow-sm p-4">
+                        <h2 class="font-semibold text-gray-800 mb-2">Trending searches</h2>
+                        <ol class="space-y-1">
+                            @foreach ($trending as $term => $count)
+                                <li class="flex items-center gap-2">
+                                    <span class="w-4 text-right text-xs text-gray-400">{{ $loop->iteration }}</span>
+                                    <a href="{{ route('search', ['q' => $term]) }}" class="flex-1 truncate text-indigo-600 hover:underline">{{ $term }}</a>
+                                    <span class="text-xs text-gray-500">{{ $count }}</span>
+                                </li>
+                            @endforeach
+                        </ol>
+                    </div>
+                @endif
+
                 <div class="flex items-center justify-between">
                     <h2 class="font-semibold text-gray-800">Filters</h2>
                     @if ($anyFilter)
@@ -89,7 +104,11 @@
                 <p class="text-sm text-gray-600">
                     <span class="font-semibold text-gray-900">{{ number_format($result['total']) }}</span>
                     {{ Str::plural('job', $result['total']) }}{{ $q !== '' ? ' for “'.$q.'”' : '' }}
-                    <span class="text-gray-400">· {{ $result['took_ms'] }} ms</span>
+                    <span class="text-gray-400">· {{ $result['time_ms'] }} ms</span>
+                    @if (config('app.debug'))
+                        <span @class(['ms-1 rounded px-1.5 py-0.5 text-xs font-medium', 'bg-emerald-100 text-emerald-800' => $result['cache_hit'], 'bg-gray-100 text-gray-500' => ! $result['cache_hit']])
+                              title="Search result cache (shown when APP_DEBUG=true)">{{ $result['cache_hit'] ? 'cached' : 'live' }}</span>
+                    @endif
                 </p>
 
                 @forelse ($jobs as $hit)

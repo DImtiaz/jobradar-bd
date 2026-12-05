@@ -12,20 +12,41 @@ class SearchService
     /** Max result window: from + size may not pass Elasticsearch's default limit. */
     private const MAX_WINDOW = 10000;
 
-    public function __construct(private Client $client, private string $index, private int $perPage = 15) {}
+    public function __construct(
+        private Client $client,
+        private string $index,
+        private int $perPage = 15,
+        private ?SearchCache $cache = null,
+    ) {}
 
     /**
      * @param  array{skills?: string[], work_mode?: ?string, job_type?: ?string, location?: ?string,
      *               salary_min?: ?int, salary_max?: ?int, sort?: ?string}  $filters
      * @return array{total: int, page: int, per_page: int, last_page: int, sort: string, took_ms: int,
-     *               hits: list<array>, facets: array<string, array<string, int>>}
+     *               hits: list<array>, facets: array<string, array<string, int>>,
+     *               cache_hit: bool, time_ms: float}
      */
     public function search(string $q, array $filters = [], int $page = 1): array
     {
+        $started = hrtime(true);
         $q = trim($q);
         $filters = self::normalizeFilters($filters);
-        $sort = $filters['sort'] ?? ($q === '' ? 'newest' : 'relevance');
         $page = max(1, min($page, intdiv(self::MAX_WINDOW, $this->perPage)));
+
+        [$result, $hit] = $this->cache
+            ? $this->cache->remember($this->cache->key($q, $filters, $page), fn () => $this->query($q, $filters, $page))
+            : [$this->query($q, $filters, $page), false];
+
+        return $result + [
+            'cache_hit' => $hit,
+            'time_ms' => round((hrtime(true) - $started) / 1e6, 1),
+        ];
+    }
+
+    /** Runs the search against Elasticsearch (no caching). */
+    private function query(string $q, array $filters, int $page): array
+    {
+        $sort = $filters['sort'] ?? ($q === '' ? 'newest' : 'relevance');
 
         $facetFilters = $this->facetFilters($filters);
 

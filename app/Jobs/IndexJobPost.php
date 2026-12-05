@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Models\JobPost;
 use App\Services\JobIndexer;
+use App\Services\SearchCache;
 use Illuminate\Contracts\Queue\ShouldBeUniqueUntilProcessing;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -27,7 +28,7 @@ class IndexJobPost implements ShouldBeUniqueUntilProcessing, ShouldQueue
         return (string) $this->jobPostId;
     }
 
-    public function handle(JobIndexer $indexer): void
+    public function handle(JobIndexer $indexer, SearchCache $cache): void
     {
         $job = JobPost::with(['company', 'skills'])->find($this->jobPostId);
 
@@ -37,6 +38,9 @@ class IndexJobPost implements ShouldBeUniqueUntilProcessing, ShouldQueue
         }
 
         // Inactive jobs are kept out of the index entirely.
-        $job->is_active ? $indexer->upsert($job) : $indexer->delete($job->id);
+        $job->is_active ? $indexer->upsert($job, refresh: true) : $indexer->delete($job->id, refresh: true);
+
+        // Only now is the change searchable, so only now drop cached results.
+        $cache->bump();
     }
 }

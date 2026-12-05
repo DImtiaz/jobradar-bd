@@ -6,6 +6,7 @@ use App\Models\JobPost;
 use App\Models\Skill;
 use App\Models\User;
 use App\Services\JobIndexer;
+use App\Services\SearchCache;
 use Elastic\Elasticsearch\Client;
 use Illuminate\Support\Facades\Queue;
 
@@ -63,16 +64,18 @@ test('queued jobs write to and delete from the index', function () {
     $indexer = freshSearchIndex(collect());
     $client = app(Client::class);
     $job = JobPost::factory()->create();
+    $cache = app(SearchCache::class);
     $inIndex = fn () => $client->exists(['index' => $indexer->index(), 'id' => (string) $job->id])->asBool();
 
-    (new IndexJobPost($job->id))->handle($indexer);
-    expect($inIndex())->toBeTrue();
+    $version = $cache->version();
+    (new IndexJobPost($job->id))->handle($indexer, $cache);
+    expect($inIndex())->toBeTrue()->and($cache->version())->toBe($version + 1);
 
     $job->update(['is_active' => false]);
-    (new IndexJobPost($job->id))->handle($indexer);
+    (new IndexJobPost($job->id))->handle($indexer, $cache);
     expect($inIndex())->toBeFalse();
 
-    (new IndexJobPost(999999))->handle($indexer);          // already deleted: no-op
-    (new RemoveJobPostFromIndex($job->id))->handle($indexer); // not in index: no error
+    (new IndexJobPost(999999))->handle($indexer, $cache);          // already deleted: no-op
+    (new RemoveJobPostFromIndex($job->id))->handle($indexer, $cache); // not in index: no error
     expect($inIndex())->toBeFalse();
 });

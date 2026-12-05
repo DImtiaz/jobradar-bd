@@ -3,6 +3,7 @@
 namespace App\Jobs;
 
 use App\Services\JobIndexer;
+use App\Services\SearchCache;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 
@@ -17,8 +18,9 @@ class RemoveJobPostFromIndex implements ShouldQueue
     /** Takes the id, not the model: the row is already gone when this runs. */
     public function __construct(public int $jobPostId) {}
 
-    public function handle(JobIndexer $indexer): void
+    public function handle(JobIndexer $indexer, SearchCache $cache): void
     {
-        $indexer->delete($this->jobPostId);
+        $indexer->delete($this->jobPostId, refresh: true);
+        $cache->bump();
     }
 }

@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Models\JobPost;
 use App\Services\JobIndexer;
+use App\Services\SearchCache;
 use Illuminate\Console\Command;
 
 class ReindexJobs extends Command
@@ -12,7 +13,7 @@ class ReindexJobs extends Command
 
     protected $description = 'Bulk-index all active job posts into Elasticsearch';
 
-    public function handle(JobIndexer $indexer): int
+    public function handle(JobIndexer $indexer, SearchCache $cache): int
     {
         if ($this->option('fresh')) {
             $indexer->create(fresh: true);
@@ -31,6 +32,7 @@ class ReindexJobs extends Command
         });
 
         $indexer->refresh();
+        $cache->bump();
         $bar->finish();
         $this->newLine();
         $this->info("Indexed {$total} job posts into [{$indexer->index()}].");

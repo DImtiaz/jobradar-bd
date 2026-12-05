@@ -3,9 +3,16 @@
 namespace App\Providers;
 
 use App\Services\JobIndexer;
+use App\Services\SearchCache;
 use App\Services\SearchService;
+use App\Services\TrendingSearches;
 use Elastic\Elasticsearch\Client;
 use Elastic\Elasticsearch\ClientBuilder;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Redis;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -25,11 +32,17 @@ class AppServiceProvider extends ServiceProvider
             $app->make(Client::class),
             config('elasticsearch.index'),
             config('elasticsearch.per_page'),
+            $app->make(SearchCache::class),
         ));
+
+        $this->app->singleton(SearchCache::class, fn () => new SearchCache(Cache::store()));
+
+        $this->app->singleton(TrendingSearches::class, fn () => new TrendingSearches(Redis::connection()));
     }
 
     public function boot(): void
     {
-        //
+        // 60 requests a minute per IP, counted in the cache store (Redis).
+        RateLimiter::for('api', fn (Request $request) => Limit::perMinute(60)->by($request->ip()));
     }
 }

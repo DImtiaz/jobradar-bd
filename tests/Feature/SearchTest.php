@@ -1,9 +1,13 @@
 <?php
 
+use App\Jobs\IndexJobPost;
 use App\Models\Company;
 use App\Models\JobPost;
 use App\Models\Skill;
+use App\Services\JobIndexer;
+use App\Services\SearchCache;
 use App\Services\SearchService;
+use App\Services\TrendingSearches;
 
 /** Small fixed dataset covering every filter. */
 function seedSearchJobs(): void
@@ -121,4 +125,53 @@ test('API validates input', function () {
 
 test('reindex command indexes all active jobs', function () {
     $this->artisan('jobs:reindex --fresh')->expectsOutputToContain('Indexed 5 job posts')->assertSuccessful();
+});
+
+test('second identical search is served from cache, and a version bump invalidates it', function () {
+    $first = searchFor('laravel', ['skills' => ['PHP']]);
+    $second = searchFor(' Laravel ', ['skills' => ['PHP']]);
+
+    expect($first['cache_hit'])->toBeFalse()
+        ->and($second['cache_hit'])->toBeTrue()
+        ->and($second['hits'])->toBe($first['hits']);
+
+    app(SearchCache::class)->bump();
+
+    expect(searchFor('laravel', ['skills' => ['PHP']])['cache_hit'])->toBeFalse();
+});
+
+test('updating a job re-indexes it and invalidates cached results', function () {
+    expect(searchFor('architect')['total'])->toBe(0);
+    expect(searchFor('architect')['cache_hit'])->toBeTrue();
+
+    $job = JobPost::where('title', 'Laravel Developer')->first();
+    $job->update(['title' => 'Laravel Architect']);
+    (new IndexJobPost($job->id))->handle(app(JobIndexer::class), app(SearchCache::class));
+
+    $after = searchFor('architect');
+    expect($after['cache_hit'])->toBeFalse()->and($after['total'])->toBe(1);
+});
+
+test('the 61st API call in a minute returns 429', function () {
+    for ($i = 1; $i <= 60; $i++) {
+        $this->getJson('/api/search?q=laravel')->assertOk();
+    }
+
+    $this->getJson('/api/search?q=laravel')->assertStatus(429);
+});
+
+test('searches feed the trending box: page 1 with results only', function () {
+    $trending = app(TrendingSearches::class);
+    $trending->clear();
+
+    $this->get('/search?q=Laravel');
+    $this->get('/search?q=laravel');
+    $this->getJson('/api/search?q=python');
+    $this->get('/search?q=laravel&page=2');      // later pages don't count
+    $this->get('/search?q=nothingmatchesthis');  // zero results don't count
+    $this->get('/search');                       // empty query doesn't count
+
+    expect($trending->top())->toBe(['laravel' => 2, 'python' => 1]);
+
+    $this->get('/search')->assertSee('Trending searches')->assertSeeInOrder(['laravel', 'python']);
 });

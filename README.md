@@ -33,6 +33,13 @@ Demo logins (password `password`): `admin@jobradar.test` (admin), `user@jobradar
 - Selected skills combine with AND; each other filter's counts ignore its own selection so you can see what switching would give.
 - `php artisan search:create-index [--fresh]` creates the `job_posts` index; `php artisan jobs:reindex [--fresh]` bulk-indexes all active jobs (chunks of 500). Saving a job re-indexes it through the queue within about a second.
 
+## Caching & rate limiting
+
+- Search results are cached in Redis for 10 minutes under `search:{version}:{md5(query + sorted filters + page)}`. With `APP_DEBUG=true` the search page shows a **cached** / **live** badge; the API returns `meta.cache_hit` and `meta.time_ms`.
+- Invalidation: a version key (`search:version`) is bumped after the queue worker has written a change to Elasticsearch (and after `jobs:reindex`), so old keys are never read again and expire on their own. Bumping after indexing (not on save) avoids re-caching stale results in the gap before the worker runs.
+- `/api/search` is limited to 60 requests a minute per IP (`429` after that, with `Retry-After`).
+- Trending searches: Redis sorted set `trending:searches`, +1 per search on page 1 that found something; top 10 shown on the search page.
+
 ## Queue
 
 Saving or deleting a job pushes an `IndexJobPost` / `RemoveJobPostFromIndex` job onto Redis; the `queue` container works them off.
