@@ -5,6 +5,8 @@ x-php: &php
     context: .
     dockerfile: docker/php/Dockerfile
   image: jobradar-php:8.3
+  environment:
+    HOME: /tmp
   volumes:
     - ./:/var/www/html
   networks: [jobradar]

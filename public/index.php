@@ -1,9 +1,20 @@
 <?php
-// Phase 0 placeholder — replaced by Laravel's front controller in Phase 1.
-$ext = ['pdo_mysql', 'redis', 'mongodb', 'zip', 'intl', 'bcmath'];
-header('Content-Type: text/html; charset=utf-8');
-echo '<h1>JobRadar BD</h1><p>Docker environment is running. PHP ' . PHP_VERSION . '</p><ul>';
-foreach ($ext as $e) {
-    echo '<li>' . $e . ': ' . (extension_loaded($e) ? 'loaded' : 'MISSING') . '</li>';
+
+use Illuminate\Foundation\Application;
+use Illuminate\Http\Request;
+
+define('LARAVEL_START', microtime(true));
+
+// Determine if the application is in maintenance mode...
+if (file_exists($maintenance = __DIR__.'/../storage/framework/maintenance.php')) {
+    require $maintenance;
 }
-echo '</ul>';
+
+// Register the Composer autoloader...
+require __DIR__.'/../vendor/autoload.php';
+
+// Bootstrap Laravel and handle the request...
+/** @var Application $app */
+$app = require_once __DIR__.'/../bootstrap/app.php';
+
+$app->handleRequest(Request::capture());
