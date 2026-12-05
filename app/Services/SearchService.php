@@ -100,6 +100,41 @@ class SearchService
         ];
     }
 
+    /**
+     * Which of the given job ids match a query + filters, using the same rules as search().
+     * Not cached: used by saved-search alerts.
+     *
+     * @param  list<int>  $ids
+     * @return list<int>
+     */
+    public function matchingIds(string $q, array $filters, array $ids): array
+    {
+        if ($ids === []) {
+            return [];
+        }
+        $filters = self::normalizeFilters($filters);
+
+        $response = $this->client->search([
+            'index' => $this->index,
+            'body' => [
+                'size' => count($ids),
+                '_source' => false,
+                'query' => [
+                    'bool' => [
+                        'must' => [$this->textQuery(trim($q))],
+                        'filter' => array_merge(
+                            $this->baseFilters($filters),
+                            array_merge(...array_values($this->facetFilters($filters))),
+                            [['ids' => ['values' => array_map('strval', $ids)]]],
+                        ),
+                    ],
+                ],
+            ],
+        ])->asArray();
+
+        return array_map(fn ($hit) => (int) $hit['_id'], $response['hits']['hits']);
+    }
+
     /** Cleans raw request input into the filter shape search() expects. */
     public static function normalizeFilters(array $input): array
     {

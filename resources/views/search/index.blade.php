@@ -101,6 +101,29 @@
             </aside>
 
             <section class="lg:col-span-3 space-y-4">
+                {{-- Save-search lives in its own form, so it sits outside the search form via the form attribute. --}}
+                @auth
+                    <div x-data="{ open: false }" class="bg-white rounded-lg shadow-sm p-4">
+                        <div class="flex items-center justify-between gap-3">
+                            <p class="text-sm text-gray-600">Want an email when new jobs match this search?</p>
+                            <button type="button" @click="open = ! open" class="shrink-0 rounded-md border border-indigo-200 px-3 py-1.5 text-sm text-indigo-700 hover:bg-indigo-50">Save this search</button>
+                        </div>
+                        <div x-show="open" x-cloak class="mt-3 flex flex-wrap items-end gap-3">
+                            <div class="flex-1 min-w-48">
+                                <label for="saved-name" class="block text-xs text-gray-500">Name</label>
+                                <input id="saved-name" form="save-search-form" name="name" maxlength="100" value="{{ $q !== '' ? $q : 'All jobs' }}" class="mt-1 w-full rounded-md border-gray-300 text-sm">
+                            </div>
+                            <label class="flex items-center gap-2 text-sm">
+                                <input type="checkbox" form="save-search-form" name="notify" value="1" checked class="rounded border-gray-300 text-indigo-600"> Email me new matches
+                            </label>
+                            <button form="save-search-form" class="rounded-md bg-indigo-600 px-4 py-2 text-sm text-white hover:bg-indigo-700">Save</button>
+                        </div>
+                        <x-input-error :messages="$errors->get('name')" class="mt-2" />
+                    </div>
+                @else
+                    <p class="text-sm text-gray-600"><a href="{{ route('login') }}" class="text-indigo-600 hover:underline">Log in</a> to save this search and get email alerts for new matches.</p>
+                @endauth
+
                 <p class="text-sm text-gray-600">
                     <span class="font-semibold text-gray-900">{{ number_format($result['total']) }}</span>
                     {{ Str::plural('job', $result['total']) }}{{ $q !== '' ? ' for “'.$q.'”' : '' }}
@@ -156,4 +179,16 @@
             </section>
         </div>
     </form>
+
+    @auth
+        <form id="save-search-form" method="POST" action="{{ route('saved-searches.store') }}" class="hidden">
+            @csrf
+            <input type="hidden" name="q" value="{{ $q }}">
+            @foreach (collect($filters)->except('sort') as $key => $value)
+                @foreach ((array) $value as $v)
+                    <input type="hidden" name="filters[{{ $key }}]{{ is_array($value) ? '[]' : '' }}" value="{{ $v }}">
+                @endforeach
+            @endforeach
+        </form>
+    @endauth
 </x-app-layout>

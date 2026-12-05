@@ -6,7 +6,9 @@ use App\Http\Controllers\Admin\JobAdminController;
 use App\Http\Controllers\Admin\SearchInsightsController;
 use App\Http\Controllers\JobController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\SavedSearchController;
 use App\Http\Controllers\SearchController;
+use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Support\Facades\Route;
 
 Route::redirect('/', '/jobs');
@@ -23,7 +25,17 @@ Route::middleware('auth')->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
+
+    Route::get('/saved-searches', [SavedSearchController::class, 'index'])->name('saved-searches.index');
+    Route::post('/saved-searches', [SavedSearchController::class, 'store'])->name('saved-searches.store');
+    Route::patch('/saved-searches/{savedSearch}', [SavedSearchController::class, 'update'])->name('saved-searches.update');
+    Route::delete('/saved-searches/{savedSearch}', [SavedSearchController::class, 'destroy'])->name('saved-searches.destroy');
 });
+
+// One-click "turn off alerts" from the email (signed link, no login needed; POST for RFC 8058 clients).
+Route::match(['get', 'post'], '/saved-searches/{savedSearch}/unsubscribe', [SavedSearchController::class, 'unsubscribe'])
+    ->middleware('signed')->name('saved-searches.unsubscribe')
+    ->withoutMiddleware(ValidateCsrfToken::class);
 
 Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(function () {
     Route::redirect('/', '/admin/jobs')->name('home');

@@ -1,8 +1,7 @@
 <?php
 
-use Illuminate\Foundation\Inspiring;
-use Illuminate\Support\Facades\Artisan;
+use App\Jobs\CheckSavedSearches;
+use Illuminate\Support\Facades\Schedule;
 
-Artisan::command('inspire', function () {
-    $this->comment(Inspiring::quote());
-})->purpose('Display an inspiring quote');
+// Email users about new jobs that match their saved searches (runs on the queue).
+Schedule::job(new CheckSavedSearches)->hourly()->name('check-saved-searches')->withoutOverlapping();
