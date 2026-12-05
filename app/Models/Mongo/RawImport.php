@@ -20,7 +20,7 @@ class RawImport extends Model
 
     protected $fillable = [
         'source', 'format', 'raw_text', 'row', 'raw_hash', 'default_company_id',
-        'parsed', 'parse_method', 'job_post_id', 'status', 'error', 'attempts', 'imported_by', 'unknown_skills',
+        'parsed', 'parse_method', 'job_post_id', 'status', 'error', 'attempts', 'imported_by', 'unknown_skills', 'ai_error',
     ];
 
     protected function casts(): array

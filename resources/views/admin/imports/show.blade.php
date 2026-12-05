@@ -21,6 +21,9 @@
                     <p><span class="text-gray-500">Parse method:</span> {{ $import->parse_method ?? '—' }}</p>
                     <p><span class="text-gray-500">Attempts:</span> {{ $import->attempts ?? 0 }}</p>
                     <p><span class="text-gray-500">Imported:</span> {{ $import->created_at?->format('j M Y H:i') }}</p>
+                    @if ($import->ai_error)
+                        <p class="text-amber-800 bg-amber-50 rounded p-2">{{ $import->ai_error }}</p>
+                    @endif
                     @if ($import->error)
                         <p class="text-red-700 bg-red-50 rounded p-2">{{ $import->error }}</p>
                     @endif

@@ -62,13 +62,9 @@ class JobImporter
 
             $job = JobPost::create(collect($validated)->except('skills')->all() + ['company_id' => $company->id]);
 
-            // Only attach skills we already know; report the rest instead of inventing new ones.
-            $names = collect($validated['skills'] ?? []);
-            $known = Skill::whereIn(DB::raw('LOWER(name)'), $names->map(fn ($n) => Str::lower($n)))->get();
-            $job->skills()->sync($known->pluck('id'));
-
-            $knownLower = $known->map(fn ($s) => Str::lower($s->name));
-            $unknown = $names->reject(fn ($n) => $knownLower->contains(Str::lower($n)))->values()->all();
+            // Only attach skills we already know (aliases resolved); report the rest instead of inventing new ones.
+            ['known' => $known, 'unknown' => $unknown] = app(SkillExtractor::class)->normalize($validated['skills'] ?? []);
+            $job->skills()->sync(Skill::whereIn('name', $known)->pluck('id'));
 
             return ['job' => $job, 'unknown_skills' => $unknown];
         });

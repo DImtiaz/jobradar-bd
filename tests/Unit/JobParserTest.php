@@ -51,3 +51,21 @@ test('work mode and job type normalization', function (string $in, ?string $mode
     ['Contractual', null, 'contract'],
     ['Freelance project', null, 'project'],
 ]);
+
+test('partial work from home reads as hybrid, full remote as remote', function (string $text, ?string $mode) {
+    expect($this->parser->detectWorkMode($text))->toBe($mode);
+})->with([
+    ['Two days work from home each week', 'hybrid'],
+    ['WFH on Fridays', 'hybrid'],
+    ['This is a fully remote position', 'remote'],
+    ['Work from home allowed', 'remote'],
+    ['Office based in Gulshan', 'onsite'],
+    ['Great team', null],
+]);
+
+test('hiring lead-ins are stripped from the title and unlabelled deadlines are read', function () {
+    $out = $this->parser->fromText("We're Hiring!! Mid-level Full Stack Engineer – Meghna Cloud Systems\n\nGreat role.\nApply before 2027-01-20.");
+
+    expect($out)->toMatchArray(['title' => 'Mid-level Full Stack Engineer', 'company' => 'Meghna Cloud Systems', 'deadline' => '2027-01-20'])
+        ->and($this->parser->fromText("Urgent: React Developer\nDeadline 15 January 2027")['deadline'])->toBe('2027-01-15');
+});

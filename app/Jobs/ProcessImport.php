@@ -3,6 +3,7 @@
 namespace App\Jobs;
 
 use App\Models\Mongo\RawImport;
+use App\Services\AiJobParser;
 use App\Services\JobImporter;
 use App\Services\JobParser;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -19,9 +20,12 @@ class ProcessImport implements ShouldQueue
 
     public array $backoff = [5, 30, 120];
 
+    /** AI parsing can take a while; keep below the Redis queue's retry_after (600s). */
+    public int $timeout = 300;
+
     public function __construct(public string $rawImportId) {}
 
-    public function handle(JobParser $parser, JobImporter $importer): void
+    public function handle(JobParser $parser, JobImporter $importer, ?AiJobParser $ai = null): void
     {
         $raw = RawImport::find($this->rawImportId);
         if (! $raw || $raw->status === 'parsed') {
@@ -38,8 +42,8 @@ class ProcessImport implements ShouldQueue
             return;
         }
 
-        $parsed = $raw->row ? $parser->fromRow($raw->row) : $parser->fromText((string) $raw->raw_text);
-        $raw->update(['parsed' => $parsed, 'parse_method' => $raw->row ? 'structured' : 'rules']);
+        [$parsed, $method, $aiError] = $this->parse($raw, $parser, $ai);
+        $raw->update(['parsed' => $parsed, 'parse_method' => $method, 'ai_error' => $aiError]);
 
         try {
             $result = $importer->import($parsed, $raw->default_company_id, $raw->source ?: 'import');
@@ -55,6 +59,32 @@ class ProcessImport implements ShouldQueue
             'error' => null,
             'unknown_skills' => $result['unknown_skills'],
         ]);
+    }
+
+    /** @return array{0: array, 1: string, 2: ?string} parsed fields, method used, AI error if it fell back */
+    private function parse(RawImport $raw, JobParser $parser, ?AiJobParser $ai): array
+    {
+        if ($raw->row) {
+            return [$parser->fromRow($raw->row), 'structured', null];
+        }
+
+        $text = (string) $raw->raw_text;
+        if ($ai && AiJobParser::enabled()) {
+            try {
+                $parsed = $parser->clean($ai->parse($text) + ['description' => $text]);
+                if (! empty($parsed['title'])) {
+                    return [$parsed, 'ai', null];
+                }
+                $error = 'AI returned no title.';
+            } catch (Throwable $e) {
+                $error = $e->getMessage();
+                report($e);
+            }
+
+            return [$parser->fromText($text), 'rules', 'AI failed, used rules: '.$error];
+        }
+
+        return [$parser->fromText($text), 'rules', null];
     }
 
     public function failed(Throwable $e): void

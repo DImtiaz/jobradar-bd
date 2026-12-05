@@ -3,8 +3,10 @@
 namespace App\Providers;
 
 use App\Services\JobIndexer;
+use App\Services\JobParser;
 use App\Services\SearchCache;
 use App\Services\SearchService;
+use App\Services\SkillExtractor;
 use App\Services\TrendingSearches;
 use Elastic\Elasticsearch\Client;
 use Elastic\Elasticsearch\ClientBuilder;
@@ -34,6 +36,10 @@ class AppServiceProvider extends ServiceProvider
             config('elasticsearch.per_page'),
             $app->make(SearchCache::class),
         ));
+
+        // Not singletons: the queue worker is long-running and skills can be added meanwhile.
+        $this->app->bind(SkillExtractor::class, fn () => SkillExtractor::fromDatabase());
+        $this->app->bind(JobParser::class, fn ($app) => new JobParser($app->make(SkillExtractor::class)));
 
         $this->app->singleton(SearchCache::class, fn () => new SearchCache(Cache::store()));
 

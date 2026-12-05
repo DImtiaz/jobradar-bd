@@ -50,6 +50,12 @@ Demo logins (password `password`): `admin@jobradar.test` (admin), `user@jobradar
 docker compose exec mongodb mongosh jobradar --eval 'db.search_logs.find().sort({created_at:-1}).limit(5)'
 ```
 
+## Parsing & skill extraction
+
+- **`SkillExtractor`** matches text against the skills table: case-insensitive, on word boundaries, with aliases (`js` → JavaScript, `wp` → WordPress, `postgres` → PostgreSQL, `k8s` → Kubernetes, `golang` → Go and more). Overlapping matches keep the longest (`React Native` is not also React). Words that double as English (Go, Swift, Dart, React) need their usual capitals and are skipped in phrases like "go live" or "react quickly".
+- **`JobParser`** reads pasted posts: title and company (`Title at Company`, hiring lead-ins removed), labelled lines, work mode (partial work-from-home counts as hybrid), location (Dhaka areas and other cities), deadline, monthly salary (`100000 - 200000`, `80k–150k`, `BDT 40,000`, `Tk. 50,000-70,000/month`, `1.5 lakh`, `6-9 LPA`, `up to 90k`, `50k+`, yearly ÷ 12) and minimum experience (`at least 5 years`, `4+ years`, `3-5 years`, `two years`, freshers = 0).
+- **Optional AI mode:** set `AI_API_KEY` (an Anthropic API key) and pasted posts are parsed by Claude (`AI_MODEL`, default `claude-opus-5-5`) through the official PHP SDK. The output is constrained to a JSON schema, and server-side refusal fallbacks are on. If the call fails, is declined or returns nothing usable, the rule-based parser is used instead. `raw_imports.parse_method` records `ai`, `rules` or `structured`, and `ai_error` records why the AI result wasn't used. JSON/CSV rows always use the structured mapper.
+
 ## Queue
 
 Saving or deleting a job pushes an `IndexJobPost` / `RemoveJobPostFromIndex` job onto Redis; the `queue` container works them off.

@@ -35,4 +35,11 @@ return [
         ],
     ],
 
+    // Optional AI job-post parsing (Phase 6). Empty key = rule-based parser only.
+    'anthropic' => [
+        'key' => env('AI_API_KEY'),
+        'model' => env('AI_MODEL', 'claude-opus-5-5'),
+        'timeout' => (int) env('AI_TIMEOUT', 120),
+    ],
+
 ];
