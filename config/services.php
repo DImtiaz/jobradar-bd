@@ -35,6 +35,10 @@ return [
         ],
     ],
 
+    'kibana' => [
+        'host' => env('KIBANA_HOST', 'http://kibana:5601'),
+    ],
+
     // Optional AI job-post parsing (Phase 6). Empty key = rule-based parser only.
     'anthropic' => [
         'key' => env('AI_API_KEY'),

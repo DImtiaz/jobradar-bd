@@ -24,6 +24,8 @@
         <env name="BROADCAST_CONNECTION" value="null"/>
         <env name="CACHE_STORE" value="array"/>
         <env name="ELASTICSEARCH_INDEX" value="job_posts_test"/>
+        <env name="ELASTICSEARCH_SEARCH_LOG_INDEX" value="search_logs_test"/>
+        <env name="KIBANA_HOST" value="http://kibana.test"/>
         <env name="REDIS_DB" value="14"/>
         <env name="MONGODB_DATABASE" value="jobradar_test"/>
         <env name="REDIS_CACHE_DB" value="15"/>

@@ -7,6 +7,24 @@ return [
 
     'per_page' => 15,
 
+    // Copy of search activity for the Kibana "What people search for" panel.
+    'search_log_index' => env('ELASTICSEARCH_SEARCH_LOG_INDEX', 'search_logs'),
+
+    'search_log_mappings' => [
+        'properties' => [
+            'term' => ['type' => 'keyword'],
+            'query' => ['type' => 'text'],
+            'results_count' => ['type' => 'integer'],
+            'zero_results' => ['type' => 'boolean'],
+            'cache_hit' => ['type' => 'boolean'],
+            'took_ms' => ['type' => 'float'],
+            'channel' => ['type' => 'keyword'],
+            'work_mode' => ['type' => 'keyword'],
+            'skills' => ['type' => 'keyword'],
+            'created_at' => ['type' => 'date'],
+        ],
+    ],
+
     'index_settings' => [
         'number_of_shards' => 1,
         'number_of_replicas' => 0,

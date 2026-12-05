@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Jobs\ShipSearchLog;
 use App\Models\Mongo\SearchLog;
 use Illuminate\Support\Carbon;
 use MongoDB\BSON\UTCDateTime;
@@ -25,6 +26,24 @@ class SearchInsights
                 // Salted with the app key so the hash can't be reversed by brute-forcing IPv4 space.
                 'ip_hash' => $ip ? hash_hmac('sha256', $ip, (string) config('app.key')) : null,
                 'channel' => $channel,
+            ]);
+        } catch (Throwable $e) {
+            // Logging must never break search.
+            report($e);
+        }
+
+        try {
+            ShipSearchLog::dispatch([
+                'term' => TrendingSearches::normalize($q),
+                'query' => $q,
+                'results_count' => $result['total'],
+                'zero_results' => $result['total'] === 0,
+                'cache_hit' => $result['cache_hit'],
+                'took_ms' => $result['time_ms'],
+                'channel' => $channel,
+                'work_mode' => $filters['work_mode'] ?? null,
+                'skills' => $filters['skills'] ?? [],
+                'created_at' => now()->toIso8601String(),
             ]);
         } catch (Throwable $e) {
             // Logging must never break search.

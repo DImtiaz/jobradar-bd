@@ -85,6 +85,11 @@ services:
     container_name: jobradar-kibana
     environment:
       ELASTICSEARCH_HOSTS: http://elasticsearch:9200
+      # Local dev: no usage-collection banner, no "security is off" toast (security is off on purpose).
+      TELEMETRY_OPTIN: "false"
+      TELEMETRY_ALLOWCHANGINGOPTINSTATUS: "false"
+      XPACK_SECURITY_SHOWINSECURECLUSTERWARNING: "false"
+      SERVER_PUBLICBASEURL: http://localhost:5601
     ports: ["5601:5601"]
     depends_on:
       elasticsearch:

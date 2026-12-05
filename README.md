@@ -14,6 +14,7 @@ docker compose exec app php artisan key:generate
 docker compose exec app php artisan migrate:fresh --seed
 docker compose exec app php artisan search:create-index
 docker compose exec app php artisan jobs:reindex
+docker compose exec app php artisan kibana:import
 npm install && npm run build
 ```
 
@@ -32,6 +33,24 @@ Demo logins (password `password`): `admin@jobradar.test` (admin), `user@jobradar
 - API: `GET /api/search?q=laravel&skills[]=Redis&work_mode=remote&job_type=full_time&location=Dhaka&salary_min=80000&salary_max=200000&sort=relevance|newest|salary&page=1`
 - Selected skills combine with AND; each other filter's counts ignore its own selection so you can see what switching would give.
 - `php artisan search:create-index [--fresh]` creates the `job_posts` index; `php artisan jobs:reindex [--fresh]` bulk-indexes all active jobs (chunks of 500). Saving a job re-indexes it through the queue within about a second.
+
+## Kibana dashboard
+
+![Bangladesh Tech Job Market dashboard](docs/screenshots/kibana-dashboard.png)
+
+`php artisan kibana:import` loads [kibana/dashboard.ndjson](kibana/dashboard.ndjson) into Kibana (it overwrites, so it is safe to run again) and opens at http://localhost:5601/app/dashboards#/view/jobradar-bd-market. It contains:
+
+- Data views on `job_posts` (time field `posted_at`) and `search_logs` (time field `created_at`)
+- Top 15 skills in demand, average max salary by skill, jobs posted per week, remote vs on-site vs hybrid, jobs by location (with average salary)
+- What people search for, and searches with zero results: every search is also copied into the `search_logs` Elasticsearch index by a queued `ShipSearchLog` job (no IP or user id)
+
+To change the dashboard, edit it in Kibana, then export it again:
+
+```bash
+curl -s -X POST localhost:5601/api/saved_objects/_export -H 'kbn-xsrf: true' -H 'Content-Type: application/json' \
+  -d '{"objects":[{"type":"dashboard","id":"jobradar-bd-market"}],"includeReferencesDeep":true,"excludeExportDetails":true}' \
+  > kibana/dashboard.ndjson
+```
 
 ## Caching & rate limiting
 
